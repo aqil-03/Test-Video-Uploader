@@ -185,3 +185,40 @@ Nothing here is affiliated with TikTok, ByteDance or RTXFury.
 
 Everything is local: the server binds to `127.0.0.1`, temporary files are
 deleted after each job, and the only optional network user is ffmpeg.
+
+---
+
+## Deploy to AWS EC2 + Cloudflare
+
+The optimizer runs a small local Python server (`server.py`, port 8787 by
+default via the `rtx-local.service` systemd unit). For remote hosting, put it
+behind nginx on an EC2 instance and proxy through Cloudflare for HTTPS.
+
+### 1. AWS EC2
+
+1. Launch an Ubuntu EC2 instance (t2.micro / t3.micro is plenty).
+2. Security group inbound rules: SSH (22) from your IP, HTTP (80) and/or HTTPS (443) open.
+3. Install and set up:
+
+```bat
+sudo apt update && sudo apt install -y nginx python3 git
+sudo git clone https://github.com/aqil-03/Test-Video-Uploader.git /opt/rtx-local
+cd /opt/rtx-local
+sudo cp rtx-local.service /etc/systemd/system/
+sudo systemctl enable --now rtx-local
+sudo ln -s /opt/rtx-local/nginx/rtx-local.conf /etc/nginx/sites-available/rtx-local
+sudo ln -s /etc/nginx/sites-available/rtx-local /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+### 2. Cloudflare
+
+1. Add an A record for your domain → EC2 public IP, **Proxy ON**.
+2. SSL/TLS mode: **Full (strict)** once nginx has a Let's Encrypt cert
+   (e.g. `sudo certbot --nginx -d yourdomain.com`), otherwise **Flexible**.
+
+### 3. Traffic flow
+
+```
+Browser → Cloudflare (TLS terminated) → EC2 nginx (TLS + proxy) → python server.py (127.0.0.1:8787)
+```
