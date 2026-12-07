@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.part
+optimized-*.mp4
+tools/ffmpeg.exe
+tools/ffmpeg/

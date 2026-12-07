@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>How to use — RTX Local</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
+<link rel="stylesheet" href="/static/style.css"/>
+<style>
+  .steps-wrap{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+  .step{display:flex;gap:16px;padding:18px 20px}
+  .step .n{flex:0 0 auto;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:700;color:#081000;background:linear-gradient(150deg,var(--green-hi),#5f9a00)}
+  .step h3{font-size:15px;font-weight:700;letter-spacing:-.01em}
+  .step p{font-size:13px;color:var(--text-2);line-height:1.65;margin-top:3px}
+  .step p b{color:var(--text)}
+  .note{border-left:2px solid var(--green);padding:12px 16px;background:rgba(118,185,0,.06);border-radius:0 10px 10px 0;font-size:13px;color:var(--text-2);margin-top:18px}
+  .note b{color:var(--text)}
+  .pill-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="/">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></svg></span>
+      <b>RTX LOCAL</b><span>Method</span>
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="/">Optimizer</a>
+      <a href="/howto" class="active">How to use</a>
+      <span class="tagpill">v1.0</span>
+    </nav>
+  </div>
+</header>
+
+<main class="page" style="max-width:880px">
+  <section class="hero" style="text-align:left;margin-bottom:26px">
+    <div class="eyebrow">Step by step</div>
+    <h1 style="font-size:clamp(32px,5vw,48px)">Optimize once.<br/>Upload untouched.</h1>
+    <p class="sub" style="margin-left:0">The tool prepares the file. The upload path is what decides whether the effect survives, so follow these steps exactly.</p>
+    <div class="pill-row">
+      <span class="badge green"><span class="d"></span>4K 120 FPS unlocked</span>
+      <span class="badge">Unlimited</span>
+      <span class="badge">No login</span>
+    </div>
+  </section>
+
+  <div class="steps-wrap">
+    <div class="card step">
+      <div class="n">01</div>
+      <div>
+        <h3>Finish the edit first</h3>
+        <p>Export your final cut from Premiere, After Effects, CapCut, Resolve or Topaz. H.264, constant frame rate, high bitrate — 10–40 Mbps for 1080p–4K. HEVC works too, but H.264 is more reliable.</p>
+      </div>
+    </div>
+    <div class="card step">
+      <div class="n">02</div>
+      <div>
+        <h3>Run it through the optimizer</h3>
+        <p>Open the <a href="/" style="color:var(--green-hi)">Optimizer</a>, drop the file and press <b>Optimize Video</b>. Nothing is uploaded — the patch happens on your machine in milliseconds because no frame is decoded.</p>
+      </div>
+    </div>
+    <div class="card step">
+      <div class="n">03</div>
+      <div>
+        <h3>Download and do not edit</h3>
+        <p>Save the optimized file. Do <b>not</b> trim it, add a TikTok sound, apply a filter, or send it through WhatsApp / iMessage / most Discord tiers — each of those re-encodes it and destroys the patch.</p>
+      </div>
+    </div>
+    <div class="card step">
+      <div class="n">04</div>
+      <div>
+        <h3>Upload from tiktok.com on desktop</h3>
+        <p>Use TikTok Studio / the web uploader, turn <b>Upload HD</b> on, set visibility to <b>Everyone</b> (not “Only me”), and post the file exactly as downloaded. The phone app may transcode large files before sending.</p>
+      </div>
+    </div>
+    <div class="card step">
+      <div class="n">05</div>
+      <div>
+        <h3>Verify what TikTok serves</h3>
+        <p>Open the published post in a desktop browser, inspect the video request, and check the resolution / fps / bitrate. If it came back at 576p, the ingest re-encoded it; try the other signal toggles, another route, or a cleaner export.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>Honest limits.</b> This is an undocumented behaviour, not a feature. Public tests have seen TikTok return patched files byte-for-byte, and have also seen the same trick stop working overnight. Treat it as an arms race: keep your original export, test with one post, and don’t rely on it for client work without checking the result.
+  </div>
+
+  <section class="faq" style="margin-top:30px">
+    <h2>Method notes</h2>
+    <div class="qa open">
+      <button type="button">What the engine writes<span class="plus">+</span></button>
+      <div class="a"><p><b>HEVC:</b> a stream-copy remux with ffmpeg (<code>-c copy -tag:v hvc1 -movflags +faststart</code>), then the header is canonicalised (<code>mvhd</code> timescale 1000, SDR <code>colr</code>/<code>sdtp</code> dropped) and the last four AAC samples are replaced with the 15-byte audio-tail packet. One video track, one audio track, no re-encode. <b>H.264:</b> <code>ftyp</code> rewritten, <code>moov</code> moved before <code>mdat</code>, chunk offsets rebased, plus the optional duplicate audio <code>trak</code>, <code>mvhd</code> duration of <code>0xFFFFFFFF</code>, audio tail and ghost-expanded sample table.</p></div>
+    </div>
+    <div class="qa">
+      <button type="button">Why the second audio track?<span class="plus">+</span></button>
+      <div class="a"><p>For H.264 it is the signal that produced byte-identical TikTok returns in the most recent public test (Nov 2026). The duplicate points at the same audio bytes, so the file grows by a few hundred bytes. For HEVC it is deliberately skipped — a second audio track makes TikTok transcode HEVC to H.264.</p></div>
+    </div>
+    <div class="qa">
+      <button type="button">Why is 4K 120 FPS free?<span class="plus">+</span></button>
+      <div class="a"><p>Because no pixel is processed. The cost is parsing and rewriting the index, which scales with the number of samples, not with resolution. The only slow path is the optional ffmpeg HEVC→H.264 conversion.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="foot">
+    <div>
+      <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></svg></span><b>RTX LOCAL</b></div>
+      <small>Not affiliated with TikTok, ByteDance or RTXFury. Use on your own footage.</small>
+    </div>
+    <div class="foot-links"><a href="/">Optimizer</a><a href="/howto">How to use</a></div>
+  </div>
+</footer>
+</body>
+</html>

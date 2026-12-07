@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>RTX Local — TikTok Optimizer · 4K 120 FPS</title>
+<meta name="description" content="Local, unlimited TikTok video optimizer. Lossless MP4 container patch, up to 4K 120 FPS, no upload, no login."/>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
+<link rel="stylesheet" href="/static/style.css"/>
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="/">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></svg>
+      </span>
+      <b>RTX LOCAL</b><span>Method</span>
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="/" class="active">Optimizer</a>
+      <a href="/howto">How to use</a>
+      <span class="tagpill">v1.0</span>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <section class="hero">
+    <div class="eyebrow">RTX Fury method · local engine</div>
+    <h1>Upload up to <span class="grad">4K 120 FPS</span><br/>on TikTok</h1>
+    <p class="sub">
+      Bypass TikTok compression. The engine rewrites the <b>MP4 container and metadata</b>
+      so TikTok applies less compression — <b>your frames are never re-encoded</b>.
+      Runs entirely on this machine.
+    </p>
+    <div class="badges">
+      <span class="badge green"><span class="d"></span>All tiers unlocked</span>
+      <span class="badge">Unlimited files</span>
+      <span class="badge">4K · 120 FPS</span>
+      <span class="badge">No login</span>
+      <span class="badge">Localhost only</span>
+    </div>
+  </section>
+
+  <section class="card optimizer" id="optimizer">
+    <div class="card-head">
+      <div>
+        <div class="kicker">RTX Engine · v1.0</div>
+        <h2>TikTok Optimizer.</h2>
+      </div>
+      <div class="engine-state" id="engineState"><span class="dot" id="engineDot"></span> Unlocked</div>
+    </div>
+
+    <div class="drop" id="drop" role="button" tabindex="0" aria-label="Choose a video file">
+      <div class="drop-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+        </svg>
+      </div>
+      <div class="drop-title" id="dropTitle">Drop your video here</div>
+      <div class="drop-sub" id="dropSub">or click to browse · MP4 / MOV — H.264 or H.265 (HEVC), with audio</div>
+      <div class="drop-meta">No size limit · up to 4K 120 FPS · nothing leaves your PC</div>
+      <input class="hidden-input" type="file" id="file" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v"/>
+    </div>
+
+    <div class="scan" id="scan" hidden>
+      <div class="scan-cell"><div class="k">Size</div><div class="v" id="sSize">—</div></div>
+      <div class="scan-cell"><div class="k">Resolution</div><div class="v" id="sRes">—</div></div>
+      <div class="scan-cell"><div class="k">Duration</div><div class="v" id="sDur">—</div></div>
+      <div class="scan-cell"><div class="k">Frame rate</div><div class="v" id="sFps">—</div></div>
+      <div class="scan-cell"><div class="k">Health</div><div class="v" id="sHealth">—</div></div>
+    </div>
+
+    <div class="opts" id="opts">
+      <div class="opt-note" id="profileRow">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <span>Profile <span style="color:var(--text-3)" id="profileNote">Auto — HEVC uses a clean remux, H.264 uses the signals</span></span>
+          <select class="mini-select" id="modeSelect">
+            <option value="auto">Auto (recommended)</option>
+            <option value="clean">Clean remux — keeps HEVC</option>
+            <option value="signals">Metadata signals (experimental)</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="opt on" id="optAudio">
+        <input type="checkbox" id="cbAudio" checked/>
+        <span class="tick"><svg viewBox="0 0 12 12" fill="none" stroke="#081000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4L4.6 9 10 3.2"/></svg></span>
+        <span><span class="t">Second audio track (aliased)</span><span class="d">Adds an alternate AAC track pointing at the same bytes. This is the signal that currently survives TikTok.</span></span>
+      </label>
+
+      <label class="opt on" id="optDuration">
+        <input type="checkbox" id="cbDuration" checked/>
+        <span class="tick"><svg viewBox="0 0 12 12" fill="none" stroke="#081000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4L4.6 9 10 3.2"/></svg></span>
+        <span><span class="t">Mark movie duration unknown</span><span class="d">Writes an unreadable duration into <code>mvhd</code>. Alone it worked until Nov 2026; kept as a second signal.</span></span>
+      </label>
+
+      <label class="opt" id="optConvert">
+        <input type="checkbox" id="cbConvert"/>
+        <span class="tick"><svg viewBox="0 0 12 12" fill="none" stroke="#081000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4L4.6 9 10 3.2"/></svg></span>
+        <span><span class="t">Convert HEVC → H.264</span><span class="d" id="convertNote">Requires ffmpeg. H.264 uploads are the most reliable — but this one step does re-encode.</span></span>
+      </label>
+
+      <label class="opt on" id="optStrip">
+        <input type="checkbox" id="cbStrip" checked disabled/>
+        <span class="tick"><svg viewBox="0 0 12 12" fill="none" stroke="#081000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4L4.6 9 10 3.2"/></svg></span>
+        <span><span class="t">Frames copied bit-for-bit</span><span class="d">Always on. The engine never decodes your picture, so it cannot soften it.</span></span>
+      </label>
+
+      <div class="opt-note" id="ghostRow">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <span>Ghost frame density <span style="color:var(--text-3)">(experimental — inflates the video sample table)</span></span>
+          <span class="select-row" style="margin:0">
+            <select class="mini-select" id="ghostSelect">
+              <option value="0">Off (recommended)</option>
+              <option value="2">2× samples</option>
+              <option value="5">5× samples</option>
+              <option value="10">10× samples</option>
+            </select>
+            <select class="mini-select" id="presetSelect" hidden>
+              <option value="medium">x264 medium</option>
+              <option value="fast">x264 fast</option>
+              <option value="veryfast">x264 veryfast</option>
+              <option value="ultrafast">x264 ultrafast</option>
+            </select>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn primary" id="run" disabled>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4.5 13.5H11l-1 8.5L19.5 10H13l1-8z"/></svg>
+      <span id="runLabel">Optimize Video</span>
+    </button>
+
+    <div class="progress" id="progress" hidden>
+      <div class="progress-top">
+        <span class="progress-stage" id="pStage">Preparing…</span>
+        <span class="progress-pct" id="pPct">0%</span>
+      </div>
+      <div class="bar" id="bar"><i id="barFill"></i></div>
+      <div class="log" id="log"></div>
+    </div>
+
+    <div class="result" id="result" hidden>
+      <div class="result-head">
+        <span class="ico"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.4L4.6 9 10 3.2"/></svg></span>
+        <div>
+          <h3>Your video is ready</h3>
+          <p id="resSub">Optimized locally — no upload, no queue.</p>
+        </div>
+      </div>
+      <div class="kv" id="resKv"></div>
+      <ul class="steps" id="resSteps"></ul>
+      <div class="result-actions">
+        <button class="btn primary" id="download" style="margin:0">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+          Download optimized file
+        </button>
+        <button class="btn ghost" id="again">Optimize another</button>
+      </div>
+      <p style="font-size:11px;color:var(--text-3);margin-top:12px;line-height:1.6">
+        Upload it exactly as downloaded, with visibility set to <b>Everyone</b>, and do not edit it inside TikTok —
+        adding a sound, trimming or filtering will re-encode it.
+      </p>
+    </div>
+  </section>
+
+  <section class="grid3">
+    <div class="card info">
+      <div class="ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></div>
+      <h3>Container, not pixels</h3>
+      <p>The optimizer parses <code>moov</code>, rewrites <code>ftyp</code>, moves the header in front of <code>mdat</code> and rebases every chunk offset. The video bitstream is copied untouched.</p>
+    </div>
+    <div class="card info">
+      <div class="ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 18V6l10-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg></div>
+      <h3>HEVC stays HEVC</h3>
+      <p>HEVC gets a clean stream-copy remux, a canonical header and the 15-byte audio tail in the last four AAC samples — the exact shape TikTok preserves as HEVC.</p>
+    </div>
+    <div class="card info">
+      <div class="ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/></svg></div>
+      <h3>Local &amp; unlimited</h3>
+      <p>No login, no Discord, no quota, no file-size cap. Your video goes from disk to <code>127.0.0.1</code> and back — it is never sent to a third-party server.</p>
+    </div>
+  </section>
+
+  <section class="faq">
+    <h2>Frequently asked questions</h2>
+
+    <div class="qa open">
+      <button type="button">What does this actually change?<span class="plus">+</span></button>
+      <div class="a"><p>Only the MP4 container. The picture and audio samples stay byte-identical; the tool rewrites the <code>ftyp</code> brand, puts <code>moov</code> before <code>mdat</code>, rebases chunk offsets, and optionally adds an alternate audio track and an “unknown” movie duration. No frame is decoded or re-encoded.</p></div>
+    </div>
+
+    <div class="qa">
+      <button type="button">Why does HEVC stay HEVC now?<span class="plus">+</span></button>
+      <div class="a"><p>TikTok only keeps HEVC when the file is a clean HEVC MP4. An alias audio track or an unreadable duration sends its ingest down the H.264 transcode path. The HEVC profile therefore does an <b>ffmpeg stream-copy remux</b> — one video track, one audio track, a real duration, a standard <code>isom</code> header — and skips the H.264-era metadata signals.</p></div>
+    </div>
+
+    <div class="qa">
+      <button type="button">Will it always work?<span class="plus">+</span></button>
+      <div class="a"><p>No. This depends on undocumented TikTok ingest behaviour that has already changed more than once in 2026. Results vary by account, region and upload route. Post from <b>tiktok.com</b> on a computer, turn on HD, and don’t edit the file after optimizing.</p></div>
+    </div>
+
+    <div class="qa">
+      <button type="button">What about 4K and 120 FPS?<span class="plus">+</span></button>
+      <div class="a"><p>Nothing is capped here: any resolution, frame rate or file size is accepted. The optimizer is metadata-only, so 4K 120 FPS costs the same as 1080p. Whether TikTok serves 4K/120 depends on your account and the current platform behaviour, not on this tool.</p></div>
+    </div>
+
+    <div class="qa">
+      <button type="button">Is my video uploaded anywhere?<span class="plus">+</span></button>
+      <div class="a"><p>No. The server binds to <code>127.0.0.1</code> and processing is local. The only optional network user is ffmpeg, and only if you installed it yourself. Nothing is logged or kept — temporary files are deleted after each job.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="foot">
+    <div>
+      <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></svg></span><b>RTX LOCAL</b></div>
+      <small>Local rebuild of the RTXFury TikTok Optimizer. Not affiliated with TikTok, ByteDance or RTXFury. Metadata manipulation is an arms race — verify what TikTok actually serves before relying on it.</small>
+    </div>
+    <div class="foot-links">
+      <a href="/">Optimizer</a>
+      <a href="/howto">How to use</a>
+      <a href="/api/health">Engine status</a>
+    </div>
+  </div>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
