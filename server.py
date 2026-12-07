@@ -251,7 +251,10 @@ def main():
     chosen = None
     for port in [requested, 8000, 8080, 8787, 5173, 3000, 8081]:
         try:
-            httpd = Server(("127.0.0.1", port), Handler)
+            # 0.0.0.0 so the server is reachable from the network
+            # (AWS EC2 public IP / reverse proxy such as nginx or Caddy
+            # sitting in front of Cloudflare). For pure-local use, 127.0.0.1 is fine.
+            httpd = Server(("0.0.0.0", port), Handler)
             chosen = port
             break
         except OSError:

@@ -1,0 +1,14 @@
+[Unit]
+Description=RTX Local TikTok Optimizer
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/rtx-local
+ExecStart=/usr/bin/python3 /opt/rtx-local/server.py 8787
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
