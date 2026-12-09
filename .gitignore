@@ -4,3 +4,4 @@ __pycache__/
 optimized-*.mp4
 tools/ffmpeg.exe
 tools/ffmpeg/
+'n.server-pid'n.server-port

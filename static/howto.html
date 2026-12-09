@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>How to use — RTX Local</title>
+<title>How to use — Oppain Optimizer</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
 <link rel="stylesheet" href="/static/style.css"/>
 <style>
@@ -23,7 +23,7 @@
   <div class="nav-inner">
     <a class="brand" href="/">
       <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></svg></span>
-      <b>RTX LOCAL</b><span>Method</span>
+      <b>OPPAIN</b><span>Optimizer</span>
     </a>
     <nav class="nav-links" aria-label="Main">
       <a href="/">Optimizer</a>
@@ -86,28 +86,19 @@
   <div class="note">
     <b>Honest limits.</b> This is an undocumented behaviour, not a feature. Public tests have seen TikTok return patched files byte-for-byte, and have also seen the same trick stop working overnight. Treat it as an arms race: keep your original export, test with one post, and don’t rely on it for client work without checking the result.
   </div>
-
-  <section class="faq" style="margin-top:30px">
-    <h2>Method notes</h2>
-    <div class="qa open">
-      <button type="button">What the engine writes<span class="plus">+</span></button>
-      <div class="a"><p><b>HEVC:</b> a stream-copy remux with ffmpeg (<code>-c copy -tag:v hvc1 -movflags +faststart</code>), then the header is canonicalised (<code>mvhd</code> timescale 1000, SDR <code>colr</code>/<code>sdtp</code> dropped) and the last four AAC samples are replaced with the 15-byte audio-tail packet. One video track, one audio track, no re-encode. <b>H.264:</b> <code>ftyp</code> rewritten, <code>moov</code> moved before <code>mdat</code>, chunk offsets rebased, plus the optional duplicate audio <code>trak</code>, <code>mvhd</code> duration of <code>0xFFFFFFFF</code>, audio tail and ghost-expanded sample table.</p></div>
-    </div>
-    <div class="qa">
-      <button type="button">Why the second audio track?<span class="plus">+</span></button>
-      <div class="a"><p>For H.264 it is the signal that produced byte-identical TikTok returns in the most recent public test (Nov 2026). The duplicate points at the same audio bytes, so the file grows by a few hundred bytes. For HEVC it is deliberately skipped — a second audio track makes TikTok transcode HEVC to H.264.</p></div>
-    </div>
-    <div class="qa">
-      <button type="button">Why is 4K 120 FPS free?<span class="plus">+</span></button>
-      <div class="a"><p>Because no pixel is processed. The cost is parsing and rewriting the index, which scales with the number of samples, not with resolution. The only slow path is the optional ffmpeg HEVC→H.264 conversion.</p></div>
-    </div>
-  </section>
 </main>
 
 <footer>
+  <div class="tiktok-support">
+    <p>Please comment on my TikTok if you like it! Your support means a lot to me. ❤️</p>
+    <a class="tiktok-link" href="https://www.tiktok.com/@zanvlog3?_r=1&amp;_t=ZS-9C4XWM5cu5V" target="_blank" rel="noopener noreferrer" aria-label="Follow me on TikTok (opens in a new tab)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 5.82A5.3 5.3 0 0 1 15.5 3h-3.1v12.4a2.6 2.6 0 1 1-1.85-2.49V9.72a5.7 5.7 0 1 0 4.95 5.64V8.94a8.4 8.4 0 0 0 4.9 1.57V7.4a5.3 5.3 0 0 1-3.8-1.58z"/></svg>
+      <span>Follow me on TikTok</span>
+    </a>
+  </div>
   <div class="foot">
     <div>
-      <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></svg></span><b>RTX LOCAL</b></div>
+      <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></svg></span><b>OPPAIN</b><span>Optimizer</span></div>
       <small>Not affiliated with TikTok, ByteDance or RTXFury. Use on your own footage.</small>
     </div>
     <div class="foot-links"><a href="/">Optimizer</a><a href="/howto">How to use</a></div>

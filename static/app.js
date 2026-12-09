@@ -1,4 +1,4 @@
-/* RTX Local — client. Reads the MP4 boxes for the scan, then posts the file
+/* Oppain Optimizer — client. Reads the MP4 boxes for the scan, then posts the file
    to the local optimizer server and hands back the patched bytes. */
 (() => {
   "use strict";
@@ -464,11 +464,6 @@
     applyMode("auto");
     if (outUrl) { URL.revokeObjectURL(outUrl); outUrl = ""; }
     window.scrollTo({ top: 0, behavior: "smooth" });
-  });
-
-  /* ------------------------------------------------------------------ faq */
-  document.querySelectorAll(".qa button").forEach((btn) => {
-    btn.addEventListener("click", () => btn.closest(".qa").classList.toggle("open"));
   });
 
   loadHealth();

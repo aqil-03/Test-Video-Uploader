@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>RTX Local — TikTok Optimizer · 4K 120 FPS</title>
+<title>Oppain Optimizer — TikTok · 4K 120 FPS</title>
 <meta name="description" content="Local, unlimited TikTok video optimizer. Lossless MP4 container patch, up to 4K 120 FPS, no upload, no login."/>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
 <link rel="stylesheet" href="/static/style.css"/>
@@ -16,7 +16,7 @@
       <span class="mark" aria-hidden="true">
         <svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></svg>
       </span>
-      <b>RTX LOCAL</b><span>Method</span>
+      <b>OPPAIN</b><span>Optimizer</span>
     </a>
     <nav class="nav-links" aria-label="Main">
       <a href="/" class="active">Optimizer</a>
@@ -29,7 +29,7 @@
 <main class="page">
 
   <section class="hero">
-    <div class="eyebrow">RTX Fury method · local engine</div>
+    <div class="eyebrow">Oppain method · local engine</div>
     <h1>Upload up to <span class="grad">4K 120 FPS</span><br/>on TikTok</h1>
     <p class="sub">
       Bypass TikTok compression. The engine rewrites the <b>MP4 container and metadata</b>
@@ -48,7 +48,7 @@
   <section class="card optimizer" id="optimizer">
     <div class="card-head">
       <div>
-        <div class="kicker">RTX Engine · v1.0</div>
+        <div class="kicker">Oppain Engine · v1.0</div>
         <h2>TikTok Optimizer.</h2>
       </div>
       <div class="engine-state" id="engineState"><span class="dot" id="engineDot"></span> Unlocked</div>
@@ -186,41 +186,19 @@
       <p>No login, no Discord, no quota, no file-size cap. Your video goes from disk to <code>127.0.0.1</code> and back — it is never sent to a third-party server.</p>
     </div>
   </section>
-
-  <section class="faq">
-    <h2>Frequently asked questions</h2>
-
-    <div class="qa open">
-      <button type="button">What does this actually change?<span class="plus">+</span></button>
-      <div class="a"><p>Only the MP4 container. The picture and audio samples stay byte-identical; the tool rewrites the <code>ftyp</code> brand, puts <code>moov</code> before <code>mdat</code>, rebases chunk offsets, and optionally adds an alternate audio track and an “unknown” movie duration. No frame is decoded or re-encoded.</p></div>
-    </div>
-
-    <div class="qa">
-      <button type="button">Why does HEVC stay HEVC now?<span class="plus">+</span></button>
-      <div class="a"><p>TikTok only keeps HEVC when the file is a clean HEVC MP4. An alias audio track or an unreadable duration sends its ingest down the H.264 transcode path. The HEVC profile therefore does an <b>ffmpeg stream-copy remux</b> — one video track, one audio track, a real duration, a standard <code>isom</code> header — and skips the H.264-era metadata signals.</p></div>
-    </div>
-
-    <div class="qa">
-      <button type="button">Will it always work?<span class="plus">+</span></button>
-      <div class="a"><p>No. This depends on undocumented TikTok ingest behaviour that has already changed more than once in 2026. Results vary by account, region and upload route. Post from <b>tiktok.com</b> on a computer, turn on HD, and don’t edit the file after optimizing.</p></div>
-    </div>
-
-    <div class="qa">
-      <button type="button">What about 4K and 120 FPS?<span class="plus">+</span></button>
-      <div class="a"><p>Nothing is capped here: any resolution, frame rate or file size is accepted. The optimizer is metadata-only, so 4K 120 FPS costs the same as 1080p. Whether TikTok serves 4K/120 depends on your account and the current platform behaviour, not on this tool.</p></div>
-    </div>
-
-    <div class="qa">
-      <button type="button">Is my video uploaded anywhere?<span class="plus">+</span></button>
-      <div class="a"><p>No. The server binds to <code>127.0.0.1</code> and processing is local. The only optional network user is ffmpeg, and only if you installed it yourself. Nothing is logged or kept — temporary files are deleted after each job.</p></div>
-    </div>
-  </section>
 </main>
 
 <footer>
+  <div class="tiktok-support">
+    <p>Please comment on my TikTok if you like it! Your support means a lot to me. ❤️</p>
+    <a class="tiktok-link" href="https://www.tiktok.com/@zanvlog3?_r=1&amp;_t=ZS-9C4XWM5cu5V" target="_blank" rel="noopener noreferrer" aria-label="Follow me on TikTok (opens in a new tab)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 5.82A5.3 5.3 0 0 1 15.5 3h-3.1v12.4a2.6 2.6 0 1 1-1.85-2.49V9.72a5.7 5.7 0 1 0 4.95 5.64V8.94a8.4 8.4 0 0 0 4.9 1.57V7.4a5.3 5.3 0 0 1-3.8-1.58z"/></svg>
+      <span>Follow me on TikTok</span>
+    </a>
+  </div>
   <div class="foot">
     <div>
-      <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></svg></span><b>RTX LOCAL</b></div>
+      <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></svg></span><b>OPPAIN</b><span>Optimizer</span></div>
       <small>Local rebuild of the RTXFury TikTok Optimizer. Not affiliated with TikTok, ByteDance or RTXFury. Metadata manipulation is an arms race — verify what TikTok actually serves before relying on it.</small>
     </div>
     <div class="foot-links">
