@@ -9,7 +9,7 @@ Function Healthy(p)
   x.Send
   If Err.Number = 0 Then
     If x.Status = 200 Then
-      If InStr(x.ResponseText, "RTX Local") > 0 Then Healthy = True
+      If InStr(1, x.ResponseText, "Oppain", 1) > 0 Then Healthy = True
     End If
   End If
   Err.Clear

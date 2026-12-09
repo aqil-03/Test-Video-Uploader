@@ -1,5 +1,9 @@
-/* Oppain Optimizer — client. Reads the MP4 boxes for the scan, then posts the file
-   to the local optimizer server and hands back the patched bytes. */
+/* Oppain Optimizer — client. Reads the MP4 boxes for the scan, then uploads the
+   file to the local optimizer server and hands back the patched bytes.
+
+   Small clips go in one request. Big clips use the resumable part uploader so
+   a dropped part costs 5 MB rather than the whole video, and a finished job can
+   be collected again with /api/optimize/job/<id> without re-uploading. */
 (() => {
   "use strict";
 
@@ -315,8 +319,275 @@
   function setPct(n) { pPct.textContent = Math.round(n) + "%"; barFill.style.width = Math.max(0, Math.min(100, n)) + "%"; }
   function log(t) { logEl.innerHTML += (logEl.innerHTML ? "\n" : "") + t; logEl.scrollTop = logEl.scrollHeight; }
   function resetBar() { bar.classList.remove("indet"); barFill.style.width = "0%"; }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  runBtn.addEventListener("click", () => {
+  function decodeReport(b64) {
+    if (!b64) return {};
+    try {
+      return JSON.parse(decodeURIComponent(escape(atob(b64.replace(/-/g, "+").replace(/_/g, "/")))));
+    } catch (e) { return {}; }
+  }
+
+  function randId() {
+    const a = new Uint8Array(16);
+    (crypto || window.msCrypto).getRandomValues(a);
+    return Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  const RESUME_THRESHOLD = 12 * 1024 * 1024;
+  const PART_SIZE = 5 * 1024 * 1024;
+  const PARTS_IN_FLIGHT = 3;
+  const PART_TRIES = 8;
+
+  // A soft 45→92% crawl while the server is encoding/patching and has not sent
+  // response bytes yet. Returned function stops it.
+  function softProgress(from) {
+    bar.classList.add("indet");
+    let v = from;
+    const id = setInterval(() => { v = Math.min(92, v + 0.5); setPct(v); }, 400);
+    return () => clearInterval(id);
+  }
+
+  // Single request: fine for small clips. The whole file is one body.
+  function uploadSingleShot(q) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      let stopSoft = null;
+      xhr.open("POST", "/api/optimize?" + q.toString(), true);
+      xhr.responseType = "blob";
+      xhr.setRequestHeader("Content-Type", "video/mp4");
+      xhr.upload.onloadstart = () => setStage("Sending to local engine…");
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) setPct(Math.min(45, (e.loaded / e.total) * 45));
+      };
+      xhr.upload.onload = () => {
+        setStage($("#cbConvert").checked ? "Converting HEVC → H.264 (this takes a while)…" : "Patching the MP4 container…");
+        stopSoft = softProgress(45);
+      };
+      xhr.onprogress = (e) => {
+        if (e.lengthComputable && e.total) {
+          if (stopSoft) { stopSoft(); stopSoft = null; }
+          bar.classList.remove("indet");
+          setPct(92 + (e.loaded / e.total) * 8);
+          setStage("Downloading the optimized file…");
+        }
+      };
+      xhr.onerror = () => { if (stopSoft) stopSoft(); reject(new Error("Network error — is server.py still running?")); };
+      xhr.onabort = () => { if (stopSoft) stopSoft(); reject(new Error("Cancelled.")); };
+      xhr.onload = async () => {
+        if (stopSoft) stopSoft();
+        bar.classList.remove("indet");
+        if (xhr.status < 200 || xhr.status >= 300) {
+          let msg = "The engine refused the file.";
+          try { const j = JSON.parse(await xhr.response.text()); msg = j.error || msg; } catch (e) {}
+          return reject(new Error(msg));
+        }
+        resolve({
+          blob: xhr.response,
+          report: decodeReport(xhr.getResponseHeader("X-Report")),
+          jobId: xhr.getResponseHeader("X-Job-Id"),
+        });
+      };
+      xhr.send(file);
+    });
+  }
+
+  // One resumable part. The server writes it at X-Upload-Offset and answers
+  // with the contiguous byte count it now holds.
+  function postPart(id, offset, total, partSize, blob, isNew, onLive) {
+    return new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open("POST", "/api/optimize/up/" + id, true);
+      x.responseType = "json";
+      x.timeout = 180000;
+      x.setRequestHeader("Content-Type", "application/octet-stream");
+      x.setRequestHeader("X-Upload-Offset", String(offset));
+      x.setRequestHeader("X-Upload-Size", String(total));
+      x.setRequestHeader("X-Upload-Part-Size", String(partSize));
+      x.setRequestHeader("X-Filename", file.name.replace(/[^\x20-\x7E]/g, "_"));
+      if (isNew) x.setRequestHeader("X-Upload-New", "1");
+      x.upload.onprogress = (ev) => { if (ev.lengthComputable) onLive(ev.loaded); };
+      x.onload = () => {
+        if (x.status >= 200 && x.status < 300) { resolve(x.response || {}); return; }
+        const body = x.response || {};
+        reject({ status: x.status, text: body.error || ("Upload refused (" + x.status + ")"), received: body.received });
+      };
+      x.onerror = () => reject({ dropped: true });
+      x.onabort = () => reject({ dropped: true });
+      x.ontimeout = () => reject({ dropped: true });
+      x.send(blob);
+    });
+  }
+
+  // Collect a finished result by job id. Used when /finish died mid-air and as
+  // a plain re-download. The server keeps it for 15 minutes.
+  function fetchJobBlob(id) {
+    return new Promise((resolve) => {
+      let tries = 0;
+      const attempt = () => {
+        tries++;
+        const x = new XMLHttpRequest();
+        x.open("GET", "/api/optimize/job/" + id, true);
+        x.responseType = "blob";
+        x.timeout = 180000;
+        x.onload = () => {
+          if (x.status >= 200 && x.status < 300 && x.response && x.response.size) {
+            bar.classList.remove("indet");
+            setPct(100);
+            resolve({ blob: x.response, report: decodeReport(x.getResponseHeader("X-Report")), jobId: id });
+            return;
+          }
+          if ((x.status === 404 || x.status === 410 || x.status === 0) && tries < 120) {
+            setTimeout(attempt, tries < 12 ? 1000 : 5000);
+            return;
+          }
+          resolve(null);
+        };
+        x.onerror = () => { if (tries < 120) setTimeout(attempt, 2000); else resolve(null); };
+        x.ontimeout = () => { if (tries < 120) setTimeout(attempt, 2000); else resolve(null); };
+        x.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) {
+            bar.classList.remove("indet");
+            setPct(92 + (ev.loaded / ev.total) * 8);
+            setStage("Downloading your optimized file…");
+          }
+        };
+        x.send();
+      };
+      attempt();
+    });
+  }
+
+  function finishUpload(id, q) {
+    return new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      let stopSoft = null;
+      x.open("POST", "/api/optimize/up/" + id + "/finish?" + q.toString(), true);
+      x.responseType = "blob";
+      x.setRequestHeader("Content-Type", "application/json");
+      x.upload.onload = () => {
+        setStage($("#cbConvert").checked ? "Converting HEVC → H.264 (this takes a while)…" : "Patching the MP4 container…");
+        stopSoft = softProgress(45);
+      };
+      x.onprogress = (ev) => {
+        if (ev.lengthComputable && ev.total > 0) {
+          if (stopSoft) { stopSoft(); stopSoft = null; }
+          bar.classList.remove("indet");
+          setPct(92 + (ev.loaded / ev.total) * 8);
+          setStage("Downloading " + fmtBytes(ev.loaded) + " / " + fmtBytes(ev.total));
+        }
+      };
+      x.onload = async () => {
+        if (stopSoft) stopSoft();
+        bar.classList.remove("indet");
+        if (x.status >= 200 && x.status < 300) {
+          resolve({
+            blob: x.response,
+            report: decodeReport(x.getResponseHeader("X-Report")),
+            jobId: x.getResponseHeader("X-Job-Id") || id,
+          });
+          return;
+        }
+        let msg = "Optimization failed (" + x.status + ")";
+        try { const j = JSON.parse(await x.response.text()); msg = j.error || msg; } catch (e) {}
+        reject(new Error(msg));
+      };
+      x.onerror = async () => {
+        if (stopSoft) stopSoft();
+        setStage("Collecting your finished video…");
+        const got = await fetchJobBlob(id);
+        if (got) resolve(got);
+        else reject(new Error("Your file was patched, but it could not be collected yet. Press again — it is fetched without re-uploading."));
+      };
+      x.onabort = () => { if (stopSoft) stopSoft(); reject(new Error("Cancelled.")); };
+      x.send("{}");
+    });
+  }
+
+  // Big-file uploader: fixed 5 MB parts, 3 in flight, resumes from the parts
+  // the server already holds. A part is re-sliced on every attempt.
+  async function uploadParallel(q) {
+    const id = randId();
+    const total = file.size;
+    const partSize = PART_SIZE;
+    const totalParts = Math.max(1, Math.ceil(total / partSize));
+    const doneSet = new Set();
+
+    // A reloaded page finds its parts on the server and only sends the rest.
+    try {
+      const r = await fetch("/api/optimize/up/" + id, { cache: "no-store" });
+      if (r.ok) {
+        const d = await r.json();
+        if (d && d.ok && d.partSize === partSize && Array.isArray(d.parts)) {
+          for (const i of d.parts) if (i >= 0 && i < totalParts) doneSet.add(i);
+        }
+      }
+    } catch (e) { /* first upload: nothing to resume */ }
+
+    const live = new Map();
+    let highWater = 0;
+    function paint() {
+      let sent = 0;
+      doneSet.forEach((i) => { sent += Math.min(partSize, total - i * partSize); });
+      live.forEach((v) => { sent += v; });
+      if (sent > highWater) highWater = sent;
+      setPct(Math.min(45, (highWater / total) * 45));
+      setStage("Uploading " + fmtBytes(highWater) + " / " + fmtBytes(total));
+    }
+    const onLive = (offset, loaded) => { live.set(offset, loaded); paint(); };
+
+    async function sendOne(index) {
+      const offset = index * partSize;
+      let tries = 0;
+      while (true) {
+        const blob = file.slice(offset, Math.min(offset + partSize, total));
+        tries++;
+        try {
+          const d = await postPart(id, offset, total, partSize, blob,
+            doneSet.size === 0 && index === 0,
+            (loaded) => onLive(offset, loaded));
+          if (!d || typeof d.part !== "number") {
+            const e = new Error("no-part-mode");
+            e.noPartMode = true;
+            throw e;
+          }
+          live.delete(offset);
+          doneSet.add(index);
+          paint();
+          return;
+        } catch (e) {
+          live.delete(offset);
+          paint();
+          if (e && e.noPartMode) throw e;
+          if (e && e.status && e.status !== 409) throw new Error(e.text || ("Upload refused (" + e.status + ")"));
+          if (tries >= PART_TRIES) {
+            throw new Error("Upload keeps failing at " + fmtBytes(offset) + " of " + fmtBytes(total) + " — press again to resume.");
+          }
+          setStage("Reconnecting… " + fmtBytes(offset) + " / " + fmtBytes(total));
+          await sleep(Math.min(1200 * tries, 4000));
+        }
+      }
+    }
+
+    const pending = [];
+    for (let i = 0; i < totalParts; i++) if (!doneSet.has(i)) pending.push(i);
+    paint();
+
+    let fatal = null;
+    async function worker() {
+      while (!fatal) {
+        const next = pending.shift();
+        if (next === undefined) return;
+        try { await sendOne(next); } catch (e) { fatal = fatal || e; return; }
+      }
+    }
+    const slots = Math.max(1, Math.min(PARTS_IN_FLIGHT, pending.length));
+    await Promise.all(Array.from({ length: slots }, worker));
+    if (fatal) throw fatal;
+    return finishUpload(id, q);
+  }
+
+  async function run() {
     if (!file || busy) return;
     busy = true;
     runBtn.disabled = true;
@@ -327,87 +598,43 @@
     resetBar();
     setPct(0);
     setStage("Reading container…");
-    log("<b>engine</b> rtx-local v1.0 · " + (meta ? meta.codec + " " + meta.w + "×" + meta.h : "file"));
+    log("<b>engine</b> oppain local v1.0 · " + (meta ? meta.codec + " " + meta.w + "×" + meta.h : "file"));
     log("<b>input</b> " + file.name + " · " + fmtBytes(file.size));
 
-    const convert = $("#cbConvert").checked;
     const q = new URLSearchParams({
       name: file.name,
       ghost: $("#ghostSelect").value,
       audio: $("#cbAudio").checked ? "1" : "0",
       duration: $("#cbDuration").checked ? "1" : "0",
-      convert: convert ? "1" : "0",
+      convert: $("#cbConvert").checked ? "1" : "0",
       preset: $("#presetSelect").value,
       crf: "17",
       profile: modeSelect.value,
     });
 
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/optimize?" + q.toString(), true);
-    xhr.responseType = "blob";
-    xhr.setRequestHeader("Content-Type", "video/mp4");
     const t0 = performance.now();
-    let stageTimer = null;
-
-    xhr.upload.onloadstart = () => setStage("Sending to local engine…");
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) setPct(Math.min(45, (e.loaded / e.total) * 45));
-    };
-    xhr.upload.onload = () => {
-      setStage(convert ? "Converting HEVC → H.264 (this takes a while)…" : "Patching the MP4 container…");
-      bar.classList.add("indet");
-      let fake = 48;
-      stageTimer = setInterval(() => {
-        fake = Math.min(92, fake + 0.6);
-        setPct(fake);
-        if (convert) setStage("Encoding H.264 · " + ((performance.now() - t0) / 1000).toFixed(0) + "s elapsed…");
-      }, 400);
-    };
-    xhr.onprogress = (e) => {
-      if (e.lengthComputable && e.total) {
-        bar.classList.remove("indet");
-        setPct(92 + (e.loaded / e.total) * 8);
-        setStage("Downloading the optimized file…");
-      }
-    };
-    xhr.onerror = () => finishErr("Network error — is server.py still running?");
-    xhr.onabort = () => finishErr("Cancelled.");
-    xhr.onload = async () => {
-      clearInterval(stageTimer);
-      if (xhr.status !== 200) {
-        let msg = "The engine refused the file.";
-        try { const j = JSON.parse(await xhr.response.text()); msg = j.error || msg; } catch (e) {}
-        return finishErr(msg);
-      }
-      try {
-        const repB64 = xhr.getResponseHeader("X-Report");
-        const rep = repB64 ? JSON.parse(decodeURIComponent(escape(atob(repB64.replace(/-/g, "+").replace(/_/g, "/"))))) : {};
-        const blob = xhr.response;
-        outUrl && URL.revokeObjectURL(outUrl);
-        outUrl = URL.createObjectURL(blob);
-        outName = rep.download_name || ("optimized-" + file.name.replace(/\.[^.]+$/, "") + ".mp4");
-        bar.classList.remove("indet");
-        setPct(100);
-        setStage("Done.");
-        log("<b>output</b> " + fmtBytes(blob.size) + " · " + ((performance.now() - t0) / 1000).toFixed(2) + "s");
-        showResult(rep, blob);
-      } catch (e) {
-        finishErr("Could not read the engine report: " + e.message);
-      }
-    };
-    xhr.send(file);
-
-    function finishErr(msg) {
-      clearInterval(stageTimer);
+    try {
+      const res = file.size > RESUME_THRESHOLD ? await uploadParallel(q) : await uploadSingleShot(q);
+      bar.classList.remove("indet");
+      setPct(100);
+      setStage("Done.");
+      log("<b>output</b> " + fmtBytes(res.blob.size) + " · " + ((performance.now() - t0) / 1000).toFixed(2) + "s");
+      outUrl && URL.revokeObjectURL(outUrl);
+      outUrl = URL.createObjectURL(res.blob);
+      outName = res.report.download_name || ("optimized-" + file.name.replace(/\.[^.]+$/, "") + ".mp4");
+      showResult(res.report, res.blob);
+    } catch (e) {
       bar.classList.remove("indet");
       busy = false;
       runBtn.disabled = false;
       runLabel.textContent = "Optimize Video";
       setStage("Failed");
       setPct(0);
-      log("<b style='color:#E5484D'>error</b> " + esc(msg));
+      log("<b style='color:#E5484D'>error</b> " + esc(e.message || e));
     }
-  });
+  }
+
+  runBtn.addEventListener("click", run);
 
   function showResult(rep, blob) {
     busy = false;

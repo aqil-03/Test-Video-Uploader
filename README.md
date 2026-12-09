@@ -128,7 +128,25 @@ tools/validate.py    structural validator for patched files
 tools/inspect_boxes.py  box-level inspector / profile comparison
 tools/e2e.mjs        CDP end-to-end test (scan -> optimize -> result)
 testdata/            small H.264 / HEVC / mdat-first fixtures
+docs/rtxfury-backend.md  how the reference patcher's backend is built
 ```
+
+### Resumable uploads
+
+Clips over 12 MB use 5 MB parts (3 in flight) and resume from whatever the
+server already holds, instead of sending the whole file in one request. The
+server keeps a finished result for 15 minutes, so a dropped download is
+re-collected from `/api/optimize/job/<id>` without re-uploading or re-patching.
+This matters behind nginx/Cloudflare, which cap a single request at ~100 MB and
+~100 s.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/optimize/up/<id>` | send one part (`X-Upload-Offset`, `X-Upload-Size`, `X-Upload-Part-Size`) |
+| `GET /api/optimize/up/<id>` | part ledger `{received,size,partSize,parts}` |
+| `POST /api/optimize/up/<id>/finish` | patch the assembled upload and stream the result |
+| `GET /api/optimize/job/<id>` | re-fetch a finished result (15 min TTL) |
+| `GET /api/optimize/latest-job?nm=&sz=` | re-fetch by original name + size |
 
 ### CLI
 
@@ -183,8 +201,10 @@ Nothing here is affiliated with TikTok, ByteDance or RTXFury.
 - do **not** trim, add a sound, or apply a filter after optimizing;
 - do not pass the file through WhatsApp / iMessage / most Discord tiers.
 
-Everything is local: the server binds to `127.0.0.1`, temporary files are
-deleted after each job, and the only optional network user is ffmpeg.
+Everything is local: the server listens on all interfaces so a reverse proxy can
+reach it, temporary files are deleted after each job, and the only optional
+network user is ffmpeg. For pure-local use, firewall the port so only this
+machine can reach it.
 
 ---
 
@@ -201,10 +221,11 @@ behind nginx on an EC2 instance and proxy through Cloudflare for HTTPS.
 3. Install and set up:
 
 ```bat
-sudo apt update && sudo apt install -y nginx python3 git
+sudo apt update && sudo apt install -y nginx python3 git ffmpeg certbot python3-certbot-nginx
 sudo git clone https://github.com/aqil-03/Test-Video-Uploader.git /opt/rtx-local
 cd /opt/rtx-local
 sudo cp rtx-local.service /etc/systemd/system/
+sudo systemctl daemon-reload
 sudo systemctl enable --now rtx-local
 sudo ln -s /opt/rtx-local/nginx/rtx-local.conf /etc/nginx/sites-available/rtx-local
 sudo ln -s /etc/nginx/sites-available/rtx-local /etc/nginx/sites-enabled/
